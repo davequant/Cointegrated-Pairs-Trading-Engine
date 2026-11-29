@@ -1,3 +1,5 @@
+[![PairTrade: cointegrated pairs and statistical arbitrage](docs/images/pairtrade-banner.png)](https://pairtrade.streamlit.app/)
+
 # Cointegrated Pairs Trading Engine
 
 Seven ways to find and trade mean-reverting spreads, raced on five markets
@@ -7,8 +9,8 @@ is chosen from past prices only and judged on the six months that follow,
 against 20 random-pair placebo portfolios, a 2015+ holdout and published
 results.
 
-**Live app:** _add your Streamlit Community Cloud link here after deploying
-([steps](#deploy-the-app-on-streamlit-community-cloud))._ ([tour below](#app-tour))
+**Live app: [pairtrade.streamlit.app](https://pairtrade.streamlit.app/)**
+([tour below](#app-tour))
 
 > **Backtested results are not a guarantee of future performance.** Everything
 > below is a research study on historical daily closes, not a record of real
@@ -225,9 +227,13 @@ two), then caches them for six hours.
    - **Branch:** `main`
    - **Main file path:** `streamlit_app.py`
    - **App URL:** pick a name, for example `pairs-engine`.
-4. Open **Advanced settings** and choose **Python 3.11**. No secrets are needed.
+4. Open **Advanced settings** and choose a Python version: 3.11 to 3.14 all
+   work (CI tests 3.11 and 3.14). No secrets are needed.
 5. Click **Deploy**. The first build takes about five minutes.
 6. Copy the app's address into the "Live app" line at the top of this README.
+
+The live app for this repository is
+[pairtrade.streamlit.app](https://pairtrade.streamlit.app/).
 
 ## Method
 
