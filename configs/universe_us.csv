@@ -1,0 +1,190 @@
+ticker,sector,symbol
+AAPL,Information Technology,AAPL
+MSFT,Information Technology,MSFT
+ORCL,Information Technology,ORCL
+IBM,Information Technology,IBM
+INTC,Information Technology,INTC
+CSCO,Information Technology,CSCO
+TXN,Information Technology,TXN
+QCOM,Information Technology,QCOM
+ADI,Information Technology,ADI
+AMAT,Information Technology,AMAT
+KLAC,Information Technology,KLAC
+LRCX,Information Technology,LRCX
+MU,Information Technology,MU
+NVDA,Information Technology,NVDA
+ADBE,Information Technology,ADBE
+HPQ,Information Technology,HPQ
+INTU,Information Technology,INTU
+ACN,Information Technology,ACN
+T,Communication Services,T
+VZ,Communication Services,VZ
+CMCSA,Communication Services,CMCSA
+DIS,Communication Services,DIS
+GOOGL,Communication Services,GOOGL
+META,Communication Services,META
+NFLX,Communication Services,NFLX
+OMC,Communication Services,OMC
+TTWO,Communication Services,TTWO
+CHTR,Communication Services,CHTR
+HD,Consumer Discretionary,HD
+LOW,Consumer Discretionary,LOW
+MCD,Consumer Discretionary,MCD
+SBUX,Consumer Discretionary,SBUX
+NKE,Consumer Discretionary,NKE
+TGT,Consumer Discretionary,TGT
+TJX,Consumer Discretionary,TJX
+ROST,Consumer Discretionary,ROST
+F,Consumer Discretionary,F
+GM,Consumer Discretionary,GM
+BBY,Consumer Discretionary,BBY
+YUM,Consumer Discretionary,YUM
+MAR,Consumer Discretionary,MAR
+AZO,Consumer Discretionary,AZO
+ORLY,Consumer Discretionary,ORLY
+GPC,Consumer Discretionary,GPC
+DHI,Consumer Discretionary,DHI
+LEN,Consumer Discretionary,LEN
+KO,Consumer Staples,KO
+PEP,Consumer Staples,PEP
+PG,Consumer Staples,PG
+CL,Consumer Staples,CL
+KMB,Consumer Staples,KMB
+GIS,Consumer Staples,GIS
+HSY,Consumer Staples,HSY
+MDLZ,Consumer Staples,MDLZ
+WMT,Consumer Staples,WMT
+COST,Consumer Staples,COST
+KR,Consumer Staples,KR
+SYY,Consumer Staples,SYY
+CLX,Consumer Staples,CLX
+CPB,Consumer Staples,CPB
+CAG,Consumer Staples,CAG
+MO,Consumer Staples,MO
+PM,Consumer Staples,PM
+ADM,Consumer Staples,ADM
+XOM,Energy,XOM
+CVX,Energy,CVX
+COP,Energy,COP
+OXY,Energy,OXY
+EOG,Energy,EOG
+APA,Energy,APA
+DVN,Energy,DVN
+HAL,Energy,HAL
+SLB,Energy,SLB
+BKR,Energy,BKR
+MPC,Energy,MPC
+VLO,Energy,VLO
+PSX,Energy,PSX
+KMI,Energy,KMI
+WMB,Energy,WMB
+OKE,Energy,OKE
+JPM,Financials,JPM
+BAC,Financials,BAC
+C,Financials,C
+WFC,Financials,WFC
+USB,Financials,USB
+PNC,Financials,PNC
+GS,Financials,GS
+MS,Financials,MS
+SCHW,Financials,SCHW
+STT,Financials,STT
+AXP,Financials,AXP
+COF,Financials,COF
+MET,Financials,MET
+PRU,Financials,PRU
+AIG,Financials,AIG
+ALL,Financials,ALL
+TRV,Financials,TRV
+CB,Financials,CB
+MRSH,Financials,MRSH
+AON,Financials,AON
+JNJ,Health Care,JNJ
+PFE,Health Care,PFE
+MRK,Health Care,MRK
+ABT,Health Care,ABT
+BMY,Health Care,BMY
+LLY,Health Care,LLY
+AMGN,Health Care,AMGN
+GILD,Health Care,GILD
+MDT,Health Care,MDT
+SYK,Health Care,SYK
+BDX,Health Care,BDX
+BAX,Health Care,BAX
+UNH,Health Care,UNH
+CI,Health Care,CI
+CVS,Health Care,CVS
+HUM,Health Care,HUM
+TMO,Health Care,TMO
+DHR,Health Care,DHR
+ZBH,Health Care,ZBH
+GE,Industrials,GE
+HON,Industrials,HON
+MMM,Industrials,MMM
+CAT,Industrials,CAT
+DE,Industrials,DE
+EMR,Industrials,EMR
+ETN,Industrials,ETN
+ITW,Industrials,ITW
+PH,Industrials,PH
+ROK,Industrials,ROK
+UNP,Industrials,UNP
+CSX,Industrials,CSX
+NSC,Industrials,NSC
+UPS,Industrials,UPS
+FDX,Industrials,FDX
+LMT,Industrials,LMT
+GD,Industrials,GD
+NOC,Industrials,NOC
+RTX,Industrials,RTX
+BA,Industrials,BA
+WM,Industrials,WM
+LIN,Materials,LIN
+DD,Materials,DD
+ECL,Materials,ECL
+APD,Materials,APD
+SHW,Materials,SHW
+PPG,Materials,PPG
+NEM,Materials,NEM
+FCX,Materials,FCX
+NUE,Materials,NUE
+IP,Materials,IP
+BALL,Materials,BALL
+VMC,Materials,VMC
+MLM,Materials,MLM
+IFF,Materials,IFF
+NEE,Utilities,NEE
+DUK,Utilities,DUK
+SO,Utilities,SO
+D,Utilities,D
+AEP,Utilities,AEP
+EXC,Utilities,EXC
+SRE,Utilities,SRE
+XEL,Utilities,XEL
+ED,Utilities,ED
+PEG,Utilities,PEG
+EIX,Utilities,EIX
+WEC,Utilities,WEC
+ES,Utilities,ES
+DTE,Utilities,DTE
+ETR,Utilities,ETR
+PPL,Utilities,PPL
+CMS,Utilities,CMS
+AEE,Utilities,AEE
+SPG,Real Estate,SPG
+PLD,Real Estate,PLD
+PSA,Real Estate,PSA
+O,Real Estate,O
+VTR,Real Estate,VTR
+WELL,Real Estate,WELL
+BXP,Real Estate,BXP
+ARE,Real Estate,ARE
+HST,Real Estate,HST
+KIM,Real Estate,KIM
+REG,Real Estate,REG
+MAA,Real Estate,MAA
+ESS,Real Estate,ESS
+NTRS,Financials,NTRS
+UDR,Real Estate,UDR
+CPT,Real Estate,CPT
+TMUS,Communication Services,TMUS

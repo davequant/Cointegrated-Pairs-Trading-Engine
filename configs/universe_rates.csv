@@ -1,0 +1,9 @@
+ticker,sector,symbol
+UST1Y,Treasury curve,DGS1
+UST2Y,Treasury curve,DGS2
+UST3Y,Treasury curve,DGS3
+UST5Y,Treasury curve,DGS5
+UST7Y,Treasury curve,DGS7
+UST10Y,Treasury curve,DGS10
+UST20Y,Treasury curve,DGS20
+UST30Y,Treasury curve,DGS30
