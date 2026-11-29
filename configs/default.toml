@@ -1,0 +1,116 @@
+# Cointegrated Pairs Trading Engine: every research setting lives here.
+# The literature rules were fixed BEFORE any backtest was run (Gatev, Goetzmann
+# & Rouwenhorst 2006; Rad, Low & Faff 2016; Chan 2013; Avellaneda & Lee 2010).
+# The scanner's thresholds were also declared up front and are never tuned.
+
+[paths]
+data_dir = "data"
+reports_dir = "reports"
+
+[data]
+start = "1999-01-01"
+universes = ["us", "etf", "futures", "fx", "rates"]
+
+[backtest]
+formation_days = 252          # 12-month formation window (GGR)
+trading_days = 126            # 6-month trading window (GGR)
+cohort_every = 21             # a new portfolio every ~month; 6 overlap (GGR)
+n_pairs = 20                  # top-20 pairs per portfolio (GGR)
+entry_z = 2.0                 # open at 2 formation-period standard deviations (GGR)
+exit_z = 0.0                  # close when the spread crosses its mean (GGR)
+delay = 1                     # signal at today's close, trade at the next close ("wait one day")
+pvalue = 0.05                 # Engle-Granger / Johansen significance level
+holdout_start = "2015-01-01"  # reported separately; nothing in the study is tuned on any period
+placebo_seeds = 20            # random-pair portfolios per universe for the placebo band
+
+[scanner]
+# Whole-universe scan, every pair in the universe (across sectors for stocks too).
+fdr_q = 0.05                  # Benjamini-Hochberg false-discovery rate on the Engle-Granger p-values
+max_half_life = 40            # days, from the formation spread
+validation_share = 0.33       # last third of formation: hedge fitted on the first two thirds only
+validation_adf_p = 0.10       # the validation-third spread must still look stationary
+max_pairs_per_ticker = 2      # diversification cap
+max_candidates = 300          # BH survivors checked on the validation third, best q-values first
+
+[residual]
+# Avellaneda & Lee (2010) ETF-factor residual reversion, US stocks only.
+window = 60
+min_kappa = 8.4               # 252/30: mean reversion faster than ~30 days
+open_z = 1.25
+close_long_z = 0.50
+close_short_z = 0.75
+# Factors: sector ETFs for US stocks (the paper's ETF version), else the top principal components.
+n_pcs = { etf = 5, futures = 3, fx = 2, rates = 3 }
+
+[kalman]
+delta = 1e-4                  # state noise ratio (Chan 2013)
+entry_z = 1.0                 # Chan's rule: open at one forecast-error standard deviation
+exit_z = 0.0
+
+[costs]
+flat_bps = [0, 1, 2, 5, 10, 20]   # flat cost sweep per leg per side, for break-even curves
+
+# Per-universe trading costs. Headline results use the flat base_bps per leg per side.
+# The stress-test cost model uses commission + half the Abdi-Ranaldo spread estimate,
+# clipped to [floor, cap] (default_bps when there is no estimate).
+[universes.us]
+base_bps = 5.0                # headline flat cost per leg per side
+same_sector = true
+min_price = 1.0               # skip formation windows with sub-$1 prices
+commission_bps = 1.0
+floor_bps = 2.0
+cap_bps = 50.0
+default_bps = 5.0
+borrow_bps = 50.0
+spread_model = "abdi_ranaldo"
+factor_etf = { "Information Technology" = "XLK", "Financials" = "XLF", "Energy" = "XLE", "Health Care" = "XLV", "Industrials" = "XLI", "Consumer Staples" = "XLP", "Consumer Discretionary" = "XLY", "Utilities" = "XLU", "Materials" = "XLB", "Real Estate" = "IYR", "Communication Services" = "SPY" }
+
+[universes.etf]
+base_bps = 3.0                # headline flat cost per leg per side
+same_sector = true
+min_price = 1.0
+commission_bps = 1.0
+floor_bps = 1.0
+cap_bps = 50.0
+default_bps = 3.0
+borrow_bps = 50.0
+spread_model = "abdi_ranaldo"
+
+[universes.futures]
+base_bps = 1.0                # headline flat cost per leg per side
+same_sector = true
+commission_bps = 0.5
+floor_bps = 1.0               # about half a tick plus fees on index, Treasury and metal futures
+cap_bps = 10.0
+default_bps = 1.0
+borrow_bps = 0.0
+spread_model = "none"
+
+[universes.fx]
+base_bps = 1.0                # headline flat cost per leg per side
+same_sector = false
+commission_bps = 0.5
+floor_bps = 1.0
+cap_bps = 20.0
+default_bps = 1.0
+borrow_bps = 0.0
+spread_model = "none"         # Yahoo's FX highs and lows are too noisy for a spread estimate
+
+[universes.rates]
+base_bps = 1.0                # headline flat cost per leg per side
+same_sector = true
+source = "fred"
+commission_bps = 0.5
+floor_bps = 1.0
+cap_bps = 5.0
+default_bps = 1.0
+borrow_bps = 0.0
+spread_model = "none"
+
+[replication]
+# Chan (2013), Algorithmic Trading: EWA/EWC Kalman pair.
+chan_y = "EWC"
+chan_x = "EWA"
+chan_start = "2006-04-26"
+chan_end = "2012-04-09"
+chan_cost_bps = 3.0
