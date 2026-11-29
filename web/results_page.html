@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pairs Trading Engine</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+<script>window.Plotly || document.write('<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"><\/script>')</script>
+<style>
+/* Layout: one research column. Verdicts, then the method race across five markets, then the evidence
+   (placebos, pass rates, costs, decay, calibration), the literature check, today's picks and caveats.
+   Palette: slate ink with a teal "long leg" and coral "short leg", the two sides of every pair trade. */
+:root {
+  --bg: #f5f7f8; --panel: #ffffff; --fg: #142027; --muted: #566670; --line: #dbe2e6;
+  --accent: #0f7f86; --short: #c8553d; --good: #1d7a4a; --warn: #a8641a; --bad: #b4232f;
+  --m-distance: #2f6fd6; --m-cointegration: #0f7f86; --m-johansen: #7a57c2; --m-kalman: #c8553d;
+  --m-scanner: #b8860b; --m-random: #8a949c; --m-residual: #c2417a; --band: rgba(138,148,156,0.22);
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1418; --panel: #151e24; --fg: #e4ebee; --muted: #93a3ad; --line: #26343c;
+  --accent: #3cc3c9; --short: #f08a70; --good: #4cc28a; --warn: #e3a35b; --bad: #f0707a;
+  --m-distance: #6ea2ff; --m-cointegration: #3cc3c9; --m-johansen: #b195f0; --m-kalman: #f08a70;
+  --m-scanner: #e6bd4c; --m-random: #8f9aa3; --m-residual: #f07ab0; --band: rgba(143,154,163,0.20); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1418; --panel: #151e24; --fg: #e4ebee; --muted: #93a3ad; --line: #26343c;
+  --accent: #3cc3c9; --short: #f08a70; --good: #4cc28a; --warn: #e3a35b; --bad: #f0707a;
+  --m-distance: #6ea2ff; --m-cointegration: #3cc3c9; --m-johansen: #b195f0; --m-kalman: #f08a70;
+  --m-scanner: #e6bd4c; --m-random: #8f9aa3; --m-residual: #f07ab0; --band: rgba(143,154,163,0.20); color-scheme: dark }
+* { box-sizing: border-box }
+html, body { margin: 0 }
+[hidden] { display: none !important }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px }
+.wrap { max-width: 1160px; margin: 0 auto; display: grid; gap: 30px }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.01em }
+h1 { font-size: clamp(1.7rem, 3.4vw, 2.4rem) }
+h2 { font-size: 1.35rem }
+h3 { font-size: 1rem; font-weight: 600 }
+p { margin: 0; max-width: 74ch }
+a { color: var(--accent) }
+.eyebrow { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted) }
+.lede { color: var(--muted); font-size: 1.02rem }
+header { display: grid; gap: 10px }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-family: var(--mono); font-size: 0.8rem; color: var(--muted) }
+.facts b { color: var(--fg); font-weight: 500 }
+section { display: grid; gap: 14px; min-width: 0 }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; display: grid; gap: 12px }
+.verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px }
+.verdict { display: grid; gap: 8px; align-content: start }
+.pill { justify-self: start; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid currentColor }
+.pill.good { color: var(--good) } .pill.warn { color: var(--warn) } .pill.bad { color: var(--bad) }
+.verdict p { font-size: 0.93rem }
+.two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px }
+.two.even { grid-template-columns: 1fr 1fr }
+.two > * { min-width: 0 }
+#decay-chart { height: 520px }
+@media (max-width: 860px) { .two, .two.even { grid-template-columns: 1fr } }
+.chart { width: 100%; height: 420px }
+.chart.short { height: 340px }
+.chart.tall { height: 470px }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap }
+.seg button { font: 500 0.85rem var(--body); background: transparent; color: var(--fg); border: 0; padding: 6px 12px; cursor: pointer }
+.seg button + button { border-left: 1px solid var(--line) }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg) }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.slider { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem }
+.slider input { width: 160px; accent-color: var(--accent) }
+.tablewrap { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem }
+th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap }
+th:first-child, td:first-child { text-align: left }
+th { font-weight: 500; color: var(--muted); font-size: 0.78rem }
+td { font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 0.82rem }
+td.txt { font-family: var(--body); white-space: normal; min-width: 170px }
+.pos { color: var(--good) } .neg { color: var(--bad) }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px }
+.note { font-size: 0.85rem; color: var(--muted) }
+ul.limits { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 82ch }
+footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Statistical arbitrage research · stocks, ETFs, futures, FX, Treasuries</span>
+    <h1>Cointegrated Pairs Trading Engine</h1>
+    <p class="lede">Seven ways to find and trade mean-reverting spreads, raced on five markets with the same engine, the same one-day trading delay and realistic costs. Every pair is chosen from past prices only and judged on the six months that follow, against random-pair placebos and published results.</p>
+    <div class="facts" id="facts"></div>
+  </header>
+
+  <section>
+    <h2>What the backtest found</h2>
+    <div class="verdicts" id="verdicts"></div>
+  </section>
+
+  <section>
+    <h2>The method race</h2>
+    <p class="note">Sharpe ratio of each method in each market, on committed capital. A cell is only interesting if it also beats the random-pair placebo: the number under each value is the share of 20 random-pair portfolios that did better (small is good).</p>
+    <div class="panel">
+      <div class="controls"><div class="seg" id="race-view" role="group" aria-label="Cost view"></div></div>
+      <div id="race-chart" class="chart tall"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Growth of $1</h2>
+    <p class="note">The grey band is the 5th to 95th percentile of 20 random-pair portfolios traded with the same rule, after costs. Move the slider to re-price costs for every method at once.</p>
+    <div class="panel">
+      <div class="controls">
+        <div class="seg" id="eq-uni" role="group" aria-label="Market"></div>
+        <div class="seg" id="eq-basis" role="group" aria-label="Capital basis"></div>
+        <label class="slider" for="eq-cost">Cost per leg <input id="eq-cost" type="range" min="0" max="20" step="0.5"> <b id="eq-cost-v"></b></label>
+      </div>
+      <div id="eq-chart" class="chart"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Results by market</h2>
+    <div class="panel">
+      <div class="controls">
+        <div class="seg" id="tb-uni" role="group" aria-label="Market"></div>
+        <div class="seg" id="tb-period" role="group" aria-label="Period"></div>
+      </div>
+      <div class="tablewrap"><table id="tb"></table></div>
+      <p class="note">Net of the market's base cost (stocks 5 bp per leg per side, ETFs 3 bp, futures, FX and Treasuries 1 bp) and borrow fees on short stocks and ETFs. Pass rate: share of selected pair windows that made money out of sample after costs. DSR: deflated Sharpe ratio, the probability that the true Sharpe is above zero after allowing for every market and method tried (0.95 would count as evidence).</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pass rate: do the chosen pairs make money afterwards?</h2>
+    <div class="two">
+      <div class="panel"><h3>Share of traded pair windows profitable out of sample, after costs</h3><div id="pass-chart" class="chart short"></div></div>
+      <div class="panel"><h3>How the scanner picks pairs</h3>
+        <p class="note" id="scan-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What trading costs do</h2>
+    <div class="two">
+      <div class="panel">
+        <div class="controls"><div class="seg" id="cost-uni" role="group" aria-label="Market"></div></div>
+        <h3>Sharpe ratio by flat cost per leg, per side</h3><div id="cost-chart" class="chart short"></div></div>
+      <div class="panel"><h3>Break-even cost (bp per leg per side)</h3><p class="note">The cost at which all gross profit is gone, after borrow fees. Dots mark each market's base cost.</p><div id="be-chart" class="chart short"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why pairs die</h2>
+    <div class="two even">
+      <div class="panel"><h3>Net P&amp;L per pair window: on the data that picked it vs the next six months</h3><div id="decay-chart" class="chart short"></div></div>
+      <div class="panel"><h3>Share of pairs still cointegrated in the trading window</h3><div id="persist-chart" class="chart short"></div></div>
+    </div>
+    <p class="note">A pair's spread looks best on the year that chose it. The gap between the two bars is the selection bias every in-sample backtest carries.</p>
+  </section>
+
+  <section>
+    <h2>How likely is a spread to revert?</h2>
+    <p class="note">At each entry the engine predicts the chance the spread reaches its mean before the trading window ends, from an Ornstein-Uhlenbeck model with the formation half-life. Points on the diagonal would be perfectly calibrated. They are not: entries the model called near-certain to revert did so only about half the time, because many spreads stopped mean-reverting after the window that picked them. Read the probabilities as an upper bound.</p>
+    <div class="panel"><div id="cal-chart" class="chart short"></div></div>
+  </section>
+
+  <section>
+    <h2>Compared with published results</h2>
+    <p class="note">Mean monthly excess return on US stocks, top-20 pairs. Published figures are from each paper's own tables; ours use the same rules on 2000 to 2026 data.</p>
+    <div class="panel"><div id="lit-chart" class="chart"></div></div>
+    <div class="panel"><div class="tablewrap"><table id="lit-table"></table></div></div>
+  </section>
+
+  <section>
+    <h2>Replicating a textbook example</h2>
+    <p class="note" id="chan-note"></p>
+    <div class="two">
+      <div class="panel"><div id="chan-chart" class="chart short"></div></div>
+      <div class="panel"><div class="tablewrap"><table id="chan-table"></table></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How one trade works</h2>
+    <p class="note" id="ex-note"></p>
+    <div class="panel"><div id="ex-chart" class="chart short"></div></div>
+  </section>
+
+  <section>
+    <h2>Trades</h2>
+    <div class="panel">
+      <div class="controls"><div class="seg" id="tr-uni" role="group" aria-label="Market"></div><div class="seg" id="tr-method" role="group" aria-label="Method"></div></div>
+      <div class="two">
+        <div><h3>Holding period</h3><div id="tr-chart" class="chart short"></div></div>
+        <div><h3>Most traded pairs</h3><div class="tablewrap"><table id="tr-table"></table></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="latest-sec">
+    <h2>Today's scanner picks</h2>
+    <p class="note" id="lt-note">The scanner run on the latest 12 months. The z-score and the probability of reverting within 20 trading days use that same window, so they describe today's spread. This is not a recommendation.</p>
+    <div class="panel">
+      <div class="controls"><div class="seg" id="lt-uni" role="group" aria-label="Market"></div></div>
+      <div class="tablewrap"><table id="lt-table"></table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Limitations</h2>
+    <ul class="limits">
+      <li><b>Survivorship bias in stocks.</b> The stock list is today's large caps. Yahoo Finance drops delisted companies, so pairs that broke because one leg failed are missing. Real results were likely worse. ETFs, futures, FX and Treasuries are much less affected.</li>
+      <li><b>Prices are simplified.</b> Futures are Yahoo's continuous front-month series, which jump at rolls; only index, Treasury and metal futures are used because their rolls are small and shared. FX returns leave out the interest-rate carry. Treasury returns come from constant-maturity par bonds built from FRED yields.</li>
+      <li><b>Costs are assumptions.</b> The base costs fit liquid instruments today. The Abdi-Ranaldo spread model is a stress test and overstates costs for the most liquid names. The cost charts show how results move.</li>
+      <li><b>Many tests.</b> The deflated Sharpe ratio counts every market and method run, and the scanner controls the false-discovery rate across its pairs, but no correction removes all luck.</li>
+      <li><b>Not advice.</b> Backtested results do not guarantee future performance.</li>
+    </ul>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<script id="data" type="application/json">__CPTE_DATA__</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById("data").textContent);
+  const M = D.meta, L = M.labels, UN = M.universe_names;
+  const css = getComputedStyle(document.documentElement);
+  const tok = n => css.getPropertyValue(n).trim();
+  const col = m => tok("--m-" + m);
+  const pct = (x, d = 2) => x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(d) + "%";
+  const f = (x, d = 2) => x == null || isNaN(x) ? "–" : (x < 0 ? "−" : "") + Math.abs(x).toFixed(d);
+  const cls = x => x == null ? "" : x > 0 ? "pos" : x < 0 ? "neg" : "";
+  const PER = { "full": "Full", "2000-2009": "2000–09", "2010-2019": "2010–19", "2020-now": "2020–now", "pre-holdout": "Before 2015", "holdout": "Holdout 2015+" };
+  const S = (u, m, basis, costs, period) => D.summary.find(r => r.universe === u && r.method === m && r.basis === basis && r.costs === costs && r.period === period);
+  const P = (u, m) => (D.placebo || []).find(r => r.universe === u && r.method === m);
+  const unis = Object.keys(D.universes);
+  const methods = M.methods;
+  const cfgP = { displayModeBar: false, responsive: true };
+  function layout(extra) {
+    return Object.assign({
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+      font: { family: tok("--body"), color: tok("--fg"), size: 12 },
+      margin: { l: 56, r: 16, t: 10, b: 44 }, hovermode: "x unified",
+      legend: { orientation: "h", y: -0.18, font: { size: 11 } },
+      xaxis: { gridcolor: tok("--line"), linecolor: tok("--line"), zeroline: false },
+      yaxis: { gridcolor: tok("--line"), linecolor: tok("--line"), zerolinecolor: tok("--muted") }
+    }, extra || {});
+  }
+  function seg(id, items, cur, onpick) {
+    const el = document.getElementById(id); el.innerHTML = "";
+    items.forEach(([k, label]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.setAttribute("aria-pressed", k === cur ? "true" : "false");
+      b.onclick = () => { [...el.children].forEach(c => c.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); onpick(k); };
+      el.appendChild(b);
+    });
+  }
+  const uniItems = unis.map(u => [u, UN[u]]);
+
+  // ---- header
+  const first = D.universes[unis[0]];
+  document.getElementById("facts").innerHTML = [
+    ["Markets", unis.map(u => `${UN[u]} (${D.universes[u].n_tickers})`).join(", ")],
+    ["Trading", first.start + " to " + first.end],
+    ["Holdout", M.rules.holdout_start.slice(0, 4) + " onward"],
+    ["Data", "Yahoo Finance and FRED, daily"]
+  ].map(([a, b]) => `<span>${a} <b>${b}</b></span>`).join("");
+
+  // ---- verdicts
+  (function () {
+    const v = [];
+    const cells = [];
+    unis.forEach(u => methods.filter(m => m !== "random").forEach(m => { const r = S(u, m, "committed", "net", "full"); const p = P(u, m); if (r) cells.push({ u, m, sr: r.sharpe, p: p ? p.p_vs_placebo : null, h: (S(u, m, "committed", "net", "holdout") || {}).sharpe, dsr: r.dsr }); }));
+    cells.sort((a, b) => b.sr - a.sr);
+    const best = cells[0];
+    const strong = cells.filter(c => c.p != null && c.p <= 0.05 && c.h > 0);
+    if (best) v.push([strong.length ? "warn" : "bad", strong.length ? "Where an edge shows up" : "No edge survives",
+      (strong.length ? `${strong.length} of ${cells.length} market-method combinations beat 95% of random-pair placebos after costs and stayed positive in the 2015+ holdout: ${strong.map(c => `${L[c.m].split(" (")[0]} in ${UN[c.u]} (net Sharpe ${f(c.sr)}, holdout ${f(c.h)})`).join("; ")}. ` : "") +
+      `All are small, and none reaches a deflated Sharpe ratio of 0.95 once every combination tried is counted.`]);
+    const g = S("us", "residual", "committed", "gross", "full"), n = S("us", "residual", "committed", "net", "full");
+    if (g && n) v.push(["warn", "Real signal, eaten by costs", `Avellaneda-Lee residual reversion on US stocks has a gross Sharpe ratio of ${f(g.sharpe)}, close to the published ~1. After 5 bp per leg it falls to ${f(n.sharpe)}. The signal is real; the costs of trading it daily are larger.`]);
+    const sc = unis.map(u => ({ u, r: S(u, "scanner", "committed", "net", "full"), rp: S(u, "random", "committed", "net", "full") })).filter(x => x.r);
+    const pw = u => ((D.decay || []).find(r => r.universe === u && r.method === "scanner") || {}).pair_windows;
+    if (sc.length) v.push(["warn", "The scanner is selective", `The whole-market scanner keeps only pairs that survive false-discovery control and a forward check. Out-of-sample pass rates: ${sc.map(x => `${Math.round((x.r.pass_rate || 0) * 100)}% of ${pw(x.u) || "?"} pair windows in ${UN[x.u]}`).join(", ")}; random pairs pass about half the time. The futures result rests on a handful of repeated trades.`]);
+    const ch = (D.replication_chan || []).find(r => r.window === "published window" && r.costs === "gross");
+    const ca = (D.replication_chan || []).find(r => r.window === "after publication" && r.costs === "net");
+    if (ch && ca) v.push(["bad", "Classic pairs faded after 2009", `Distance and cointegration pairs on US stocks match the papers' decline. Chan's EWA/EWC Kalman example reproduces with a Sharpe ratio of ${f(ch.sharpe)} over the book's window (2.4 reported), and makes ${pct(ca.ann_return, 1)} a year after costs since.`]);
+    document.getElementById("verdicts").innerHTML = v.map(([c, h, p]) => `<div class="panel verdict"><span class="pill ${c}">${c === "good" ? "holds up" : c === "warn" ? "weak" : "fails"}</span><h3>${h}</h3><p>${p}</p></div>`).join("");
+  })();
+
+  // ---- race heatmap
+  const st = { view: "net", u: unis[0], basis: "committed", cost: M.base_bps[unis[0]], tu: unis[0], per: "full", cu: unis[0], trU: "us", trM: "scanner", lu: unis[0] };
+  function race() {
+    const ms = methods;
+    const key = { gross: ["gross", "full"], net: ["net", "full"], net_est: ["net_est", "full"], holdout: ["net", "holdout"] }[st.view];
+    const z = ms.map(m => unis.map(u => { const r = S(u, m, "committed", key[0], key[1]); return r ? r.sharpe : null; }));
+    const txt = ms.map(m => unis.map(u => { const r = S(u, m, "committed", key[0], key[1]); const p = P(u, m); if (!r) return ""; return f(r.sharpe) + (p && m !== "random" && st.view === "net" ? `<br>p ${f(p.p_vs_placebo)}` : ""); }));
+    Plotly.react("race-chart", [{ type: "heatmap", x: unis.map(u => UN[u]), y: ms.map(m => L[m]), z, text: txt, texttemplate: "%{text}", textfont: { size: 13, color: tok("--fg") }, zmid: 0, zmin: -1, zmax: 1,
+      colorscale: [[0, tok("--short")], [0.5, tok("--panel")], [1, tok("--accent")]], hovertemplate: "%{y}, %{x}: %{z:.2f}<extra></extra>", colorbar: { title: "Sharpe", thickness: 10 } }],
+      layout({ margin: { l: 230, r: 10, t: 10, b: 40 }, hovermode: "closest", yaxis: { autorange: "reversed" } }), cfgP);
+  }
+  seg("race-view", [["net", "After costs"], ["gross", "Before costs"], ["net_est", "Spread cost model"], ["holdout", "Holdout 2015+"]], st.view, k => { st.view = k; race(); });
+  race();
+
+  // ---- equity with placebo band
+  function equity() {
+    const blk = D.universes[st.u]; const tr = [];
+    if (blk.placebo_band && st.basis === "committed") {
+      const b = blk.placebo_band;
+      tr.push({ x: b.months, y: b.p95, mode: "lines", line: { width: 0 }, hoverinfo: "skip", showlegend: false });
+      tr.push({ x: b.months, y: b.p05, mode: "lines", line: { width: 0 }, fill: "tonexty", fillcolor: tok("--band"), name: "Random pairs, 5–95%", hoverinfo: "skip" });
+    }
+    const borrowScale = 1;
+    Object.entries(blk.methods).forEach(([m, d]) => {
+      const c = d[st.basis]; let eq = 1; const y = [];
+      for (let i = 0; i < d.months.length; i++) { eq *= 1 + c.g[i] - st.cost * c.t[i] - borrowScale * c.b[i]; y.push(eq); }
+      tr.push({ x: d.months, y, name: L[m], mode: "lines", line: { color: col(m), width: m === "random" ? 1.2 : 1.8, dash: m === "random" ? "dot" : "solid" }, hovertemplate: "%{y:.3f}" });
+    });
+    Plotly.react("eq-chart", tr, layout({ yaxis: { title: "Value of $1", gridcolor: tok("--line") } }), cfgP);
+    document.getElementById("eq-cost-v").textContent = st.cost + " bp";
+  }
+  const sl = document.getElementById("eq-cost");
+  seg("eq-uni", uniItems, st.u, k => { st.u = k; st.cost = M.base_bps[k]; sl.value = st.cost; equity(); });
+  seg("eq-basis", [["committed", "Committed"], ["employed", "Employed"]], st.basis, k => { st.basis = k; equity(); });
+  sl.value = st.cost; sl.oninput = () => { st.cost = +sl.value; equity(); };
+  equity();
+
+  // ---- table
+  function table() {
+    const rows = methods.map(m => {
+      const n = S(st.tu, m, "committed", "net", st.per); if (!n) return "";
+      const g = S(st.tu, m, "committed", "gross", st.per), e = S(st.tu, m, "committed", "net_est", st.per), p = P(st.tu, m);
+      return `<tr><td><span class="dot" style="background:${col(m)}"></span>${L[m]}</td>
+        <td class="${cls(g && g.sharpe)}">${f(g && g.sharpe)}</td><td class="${cls(n.sharpe)}">${f(n.sharpe)}</td><td class="${cls(e && e.sharpe)}">${f(e && e.sharpe)}</td>
+        <td class="${cls(n.ann_return)}">${pct(n.ann_return)}</td><td>${pct(n.ann_vol, 1).replace("+", "")}</td><td>${f(n.t_stat_nw)}</td><td>${pct(n.max_drawdown, 1)}</td>
+        <td>${f(n.beta_mkt)}</td><td>${n.pass_rate == null ? "–" : Math.round(n.pass_rate * 100) + "%"}</td><td>${p && m !== "random" && st.per === "full" ? f(p.p_vs_placebo) : "–"}</td>
+        <td>${f(n.trades_per_year, 0)}</td><td>${f(n.dsr)}</td></tr>`;
+    }).join("");
+    document.getElementById("tb").innerHTML = `<thead><tr><th>Method</th><th>Gross Sharpe</th><th>Net Sharpe</th><th>Spread model</th><th>Net / yr</th><th>Vol / yr</th><th>NW t</th><th>Max DD</th><th>Beta to S&amp;P</th><th>Pass rate</th><th>p vs placebo</th><th>Trades / yr</th><th>DSR</th></tr></thead><tbody>${rows}</tbody>`;
+  }
+  seg("tb-uni", uniItems, st.tu, k => { st.tu = k; table(); });
+  seg("tb-period", Object.entries(PER), st.per, k => { st.per = k; table(); });
+  table();
+
+  // ---- pass rates
+  (function () {
+    const ms = methods.filter(m => m !== "residual");
+    Plotly.newPlot("pass-chart", ms.map(m => ({ type: "bar", name: L[m], marker: { color: col(m) }, x: unis.map(u => UN[u]),
+      y: unis.map(u => { const r = S(u, m, "committed", "net", "full"); return r && r.pass_rate != null ? r.pass_rate : null; }), hovertemplate: "%{y:.0%}" })),
+      layout({ barmode: "group", yaxis: { tickformat: ".0%", gridcolor: tok("--line"), range: [0, 1] },
+        shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0.5, y1: 0.5, line: { color: tok("--muted"), dash: "dot", width: 1 } }] }), cfgP);
+    const s = M.scanner;
+    document.getElementById("scan-note").innerHTML = `Every pair in the market is a candidate, across sectors too (about 17,800 pairs for stocks). Using only the 12-month formation window, a pair must:<br><br>
+      1. pass Engle-Granger with a Benjamini-Hochberg false-discovery rate of ${s.fdr_q * 100}% across all candidates;<br>
+      2. revert with a half-life of at most ${s.max_half_life} days;<br>
+      3. survive a forward check: with the hedge fitted on the first two thirds of the window, the spread in the last third must still be stationary (ADF p &lt; ${s.validation_adf_p}) and the trading rule must make money there after costs.<br><br>
+      The ${M.rules.n_pairs} best by that forward profit, at most ${s.max_pairs_per_ticker} per ticker, are traded for the next six months. None of these thresholds was tuned.`;
+  })();
+
+  // ---- costs
+  function costs() {
+    const rows = (D.cost_sensitivity || []).filter(r => r.universe === st.cu);
+    const keys = Object.keys(rows[0] || {}).filter(k => /^sharpe_[\d.]+bp$/.test(k)).map(k => [k, parseFloat(k.slice(7))]);
+    Plotly.react("cost-chart", rows.map(r => ({ x: keys.map(k => k[1]), y: keys.map(k => r[k[0]]), name: L[r.method], mode: "lines+markers",
+      line: { color: col(r.method), dash: r.method === "random" ? "dot" : "solid" }, hovertemplate: "%{y:.2f}" })),
+      layout({ xaxis: { title: "bp per leg, per side", gridcolor: tok("--line") }, yaxis: { title: "Sharpe", gridcolor: tok("--line"), zerolinecolor: tok("--muted") } }), cfgP);
+  }
+  seg("cost-uni", uniItems, st.cu, k => { st.cu = k; costs(); });
+  costs();
+  (function () {
+    const ms = methods;
+    const tr = ms.map(m => ({ type: "bar", name: L[m], marker: { color: col(m) }, x: unis.map(u => UN[u]),
+      y: unis.map(u => { const r = (D.cost_sensitivity || []).find(c => c.universe === u && c.method === m); return r ? Math.max(Math.min(r.breakeven_bps, 40), -10) : null; }),
+      customdata: unis.map(u => { const r = (D.cost_sensitivity || []).find(c => c.universe === u && c.method === m); return r ? r.breakeven_bps : null; }),
+      hovertemplate: "%{x}, " + L[m] + ": %{customdata:.1f} bp<extra></extra>" }));
+    tr.push({ type: "scatter", mode: "markers", name: "Base cost", x: unis.map(u => UN[u]), y: unis.map(u => M.base_bps[u]), marker: { symbol: "line-ew-open", size: 40, color: tok("--fg"), line: { width: 2 } } });
+    Plotly.newPlot("be-chart", tr, layout({ barmode: "group", hovermode: "closest", yaxis: { title: "bp (capped at 40)", gridcolor: tok("--line") } }), cfgP);
+  })();
+
+  // ---- decay
+  (function () {
+    const dec = D.decay || [];
+    const ms = [...new Set(dec.map(r => r.method))];
+    const labs = dec.map(r => UN[r.universe] + " · " + (L[r.method] || r.method).split(" (")[0]);
+    Plotly.newPlot("decay-chart", [
+      { type: "bar", orientation: "h", name: "On the formation window", y: labs, x: dec.map(r => r.in_sample_net * 100), marker: { color: tok("--m-random") } },
+      { type: "bar", orientation: "h", name: "Next six months", y: labs, x: dec.map(r => r.out_of_sample_net * 100), marker: { color: tok("--accent") } }
+    ], layout({ barmode: "group", hovermode: "closest", margin: { l: 190, r: 10, t: 10, b: 40 }, xaxis: { title: "% per $1 per leg", gridcolor: tok("--line") }, yaxis: { autorange: "reversed", tickfont: { size: 10 } } }), cfgP);
+    Plotly.newPlot("persist-chart", ms.map(m => ({ type: "bar", name: L[m], marker: { color: col(m) }, x: dec.filter(r => r.method === m).map(r => UN[r.universe]), y: dec.filter(r => r.method === m).map(r => r.still_cointegrated), hovertemplate: "%{y:.0%}" })),
+      layout({ barmode: "group", yaxis: { tickformat: ".0%", gridcolor: tok("--line") } }), cfgP);
+  })();
+
+  // ---- calibration
+  (function () {
+    const c = D.reversion_calibration || [];
+    const tr = [{ x: [0, 1], y: [0, 1], mode: "lines", line: { color: tok("--muted"), dash: "dot" }, name: "Perfect calibration", hoverinfo: "skip" }];
+    unis.forEach((u, i) => ["cointegration", "scanner"].forEach(m => {
+      const rows = c.filter(r => r.universe === u && r.method === m && r.trades >= 20);
+      if (rows.length) tr.push({ x: rows.map(r => r.predicted), y: rows.map(r => r.realised), mode: "lines+markers", name: UN[u] + " · " + (m === "scanner" ? "scanner" : "cointegration"),
+        marker: { size: rows.map(r => 6 + Math.min(14, Math.sqrt(r.trades) / 3)), color: col(m) }, line: { color: col(m), width: 1, dash: ["solid", "dot", "dash", "dashdot", "longdash"][i] }, customdata: rows.map(r => r.trades), hovertemplate: "predicted %{x:.0%}, realised %{y:.0%} (%{customdata} trades)<extra></extra>" });
+    }));
+    Plotly.newPlot("cal-chart", tr, layout({ hovermode: "closest", xaxis: { title: "Predicted probability of reverting", tickformat: ".0%", range: [0, 1], gridcolor: tok("--line") }, yaxis: { title: "Share that reverted", tickformat: ".0%", range: [0, 1], gridcolor: tok("--line") }, legend: { orientation: "v", x: 1.02, y: 1 } , margin: { l: 56, r: 200, t: 10, b: 44 } }), cfgP);
+  })();
+
+  // ---- literature
+  (function () {
+    const ours = (m, basis, costs) => { const r = S("us", m, basis, costs, "full"); return r ? r.monthly_mean * 100 : null; };
+    const bars = [
+      ["GGR 1962–2002, distance (employed, gross)", 0.895, "pub"],
+      ["GGR 1989–2002, distance (gross)", 0.375, "pub"],
+      ["Rad et al. 1962–2014, distance (employed, gross)", 0.91, "pub"],
+      ["Rad et al. 1962–2014, distance (employed, net)", 0.38, "pub"],
+      ["Rad et al. 1962–2014, cointegration (employed, net)", 0.33, "pub"],
+      ["NYSE 2009–2020, distance (net)", 0.05, "pub"],
+      ["NYSE 2009–2020, cointegration (net)", 0.14, "pub"],
+      ["Ours 2000–2026, distance (employed, gross)", ours("distance", "employed", "gross"), "ours"],
+      ["Ours 2000–2026, distance (employed, net)", ours("distance", "employed", "net"), "ours"],
+      ["Ours 2000–2026, cointegration (employed, net)", ours("cointegration", "employed", "net"), "ours"],
+      ["Ours 2000–2026, scanner (employed, net)", ours("scanner", "employed", "net"), "ours"]
+    ].reverse();
+    Plotly.newPlot("lit-chart", [{ type: "bar", orientation: "h", y: bars.map(b => b[0]), x: bars.map(b => b[1]),
+      marker: { color: bars.map(b => b[2] === "ours" ? tok("--accent") : tok("--m-random")) }, text: bars.map(b => b[1] == null ? "" : b[1].toFixed(2) + "%"),
+      textposition: "outside", cliponaxis: false, hovertemplate: "%{x:.2f}% per month<extra></extra>" }],
+      layout({ margin: { l: 330, r: 50, t: 10, b: 40 }, hovermode: "closest", xaxis: { title: "Mean monthly excess return, %", gridcolor: tok("--line"), zerolinecolor: tok("--muted") }, yaxis: { automargin: true } }), cfgP);
+    document.getElementById("lit-table").innerHTML = `<thead><tr><th>Study</th><th>Sample</th><th>Method</th><th>Basis</th><th>Gross</th><th>Net</th><th>Sharpe</th></tr></thead><tbody>` +
+      D.literature.map(r => `<tr><td class="txt"><a href="${r.url}" target="_blank" rel="noopener">${r.study}</a></td><td class="txt">${r.sample}</td><td class="txt">${r.method}</td><td class="txt">${r.basis}</td><td>${r.gross == null ? "–" : r.gross}</td><td>${r.net == null ? "–" : r.net}</td><td class="txt">${r.sharpe || "–"}</td></tr>`).join("") + "</tbody>";
+  })();
+
+  // ---- chan
+  if (D.chan && D.replication_chan) {
+    const pw = D.chan["published window"], ap = D.chan["after publication"], t = D.replication_chan;
+    const g = t.find(r => r.window === "published window" && r.costs === "gross");
+    document.getElementById("chan-note").textContent = `Ernest Chan's Algorithmic Trading (2013) trades the Australian (EWA) and Canadian (EWC) country ETFs with a Kalman-filter hedge ratio. Rebuilt here with the book's rules and window, then run on the years since. Replicators report a Sharpe ratio of 2.4 without costs; this run gives ${f(g.sharpe)} on Yahoo's dividend-adjusted prices.`;
+    Plotly.newPlot("chan-chart", [
+      { x: pw.dates, y: pw.gross, name: "Book window, no costs", line: { color: tok("--accent"), width: 1.8 }, mode: "lines" },
+      { x: pw.dates, y: pw.net, name: "Book window, after costs", line: { color: tok("--accent"), width: 1.2, dash: "dot" }, mode: "lines" },
+      { x: ap.dates, y: ap.gross, name: "Since publication, no costs", line: { color: tok("--short"), width: 1.8 }, mode: "lines" },
+      { x: ap.dates, y: ap.net, name: "Since publication, after costs", line: { color: tok("--short"), width: 1.2, dash: "dot" }, mode: "lines" }
+    ], layout({ yaxis: { title: "Cumulative return", tickformat: ".0%", gridcolor: tok("--line") }, legend: { orientation: "h", y: -0.25, font: { size: 10 } } }), cfgP);
+    document.getElementById("chan-table").innerHTML = `<thead><tr><th>Window</th><th>Costs</th><th>Return / yr</th><th>Sharpe</th><th>Max DD</th></tr></thead><tbody>` +
+      t.map(r => `<tr><td>${r.window === "published window" ? r.start.slice(0, 4) + "–" + r.end.slice(0, 4) : "Since " + r.start.slice(0, 4)}</td><td>${r.costs}</td><td class="${cls(r.ann_return)}">${pct(r.ann_return, 1)}</td><td class="${cls(r.sharpe)}">${f(r.sharpe)}</td><td>${pct(r.max_drawdown, 1)}</td></tr>`).join("") + "</tbody>";
+  }
+
+  // ---- example trade
+  if (D.example) {
+    const e = D.example;
+    document.getElementById("ex-note").textContent = `${e.y} against ${e.x} (${e.sector}). The spread is log(${e.y}) − ${e.beta.toFixed(2)} × log(${e.x}), with the hedge ratio fitted on the 12 months before trading (shaded). When it moved beyond ${e.entry_z} standard deviations the engine went ${e.side > 0 ? "long" : "short"} the spread one day after the signal, and closed when it crossed back through zero: ${e.days} days and ${pct(e.gross_return, 1)} before costs.`;
+    const lo = e.dates.indexOf(e.open), hi = e.dates.indexOf(e.close);
+    const shapes = [
+      { type: "rect", xref: "x", yref: "paper", x0: e.dates[0], x1: e.trading_start, y0: 0, y1: 1, fillcolor: tok("--band"), line: { width: 0 } },
+      ...[e.entry_z, -e.entry_z].map(y => ({ type: "line", xref: "paper", x0: 0, x1: 1, y0: y, y1: y, line: { color: tok("--short"), dash: "dot", width: 1 } })),
+      { type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: tok("--muted"), width: 1 } }
+    ];
+    Plotly.newPlot("ex-chart", [
+      { x: e.dates, y: e.z, mode: "lines", line: { color: tok("--accent"), width: 1.6 }, name: "Spread z-score", hovertemplate: "%{y:.2f}<extra></extra>" },
+      { x: [e.open, e.close], y: [e.z[lo], e.z[hi]], mode: "markers+text", marker: { size: 11, color: [tok("--short"), tok("--good")] }, text: ["open", "close"], textposition: "top center", name: "Trade", hoverinfo: "skip" }
+    ], layout({ shapes, showlegend: false, yaxis: { title: "z-score", gridcolor: tok("--line"), zeroline: false } }), cfgP);
+  }
+
+  // ---- trades
+  function trades() {
+    const blk = D.universes[st.trU]; const t = blk && blk.trades[st.trM];
+    const bins = ["1", "2–4", "5–9", "10–19", "20–39", "40–59", "60–89", "90+"];
+    if (!t) { Plotly.purge("tr-chart"); document.getElementById("tr-table").innerHTML = "<tbody><tr><td>No trades for this choice.</td></tr></tbody>"; return; }
+    Plotly.react("tr-chart", [{ type: "bar", x: bins, y: t.hist, marker: { color: col(st.trM) }, hovertemplate: "%{y} trades<extra></extra>" }],
+      layout({ hovermode: "closest", xaxis: { title: "Days held", gridcolor: tok("--line") }, yaxis: { title: "Trades", gridcolor: tok("--line") } }), cfgP);
+    document.getElementById("tr-table").innerHTML = `<thead><tr><th>Pair</th><th>Group</th><th>Trades</th><th>Avg days</th><th>Win rate</th><th>Sum of returns</th></tr></thead><tbody>` +
+      t.top.map(r => `<tr><td>${r.pair}</td><td class="txt">${r.sector}</td><td>${r.trades}</td><td>${f(r.avg_days, 0)}</td><td>${Math.round(r.win * 100)}%</td><td class="${cls(r.total)}">${pct(r.total, 1)}</td></tr>`).join("") + "</tbody>";
+  }
+  seg("tr-uni", uniItems, st.trU, k => { st.trU = k; trades(); });
+  seg("tr-method", methods.filter(m => m !== "residual").map(m => [m, L[m].split(" (")[0]]), st.trM, k => { st.trM = k; trades(); });
+  trades();
+
+  // ---- latest
+  function latest() {
+    const blk = (D.latest || {})[st.lu] || { rows: [] }; const rows = blk.rows || [], watch = blk.watch || [];
+    const head = `<thead><tr><th>Pair</th><th>Group</th><th>Hedge ratio</th><th>q-value</th><th>Half-life (days)</th><th>z today</th><th>P(revert in 20 days)</th><th>Rule says</th></tr></thead>`;
+    const body = rs => rs.map(r => `<tr><td>${r.y} / ${r.x}</td><td class="txt">${r.group}</td><td>${f(r.beta)}</td><td>${f(r.qvalue, 4)}</td><td>${f(r.half_life, 0)}</td><td class="${Math.abs(r.z_now) > 2 ? "neg" : ""}">${f(r.z_now)}</td><td>${r.p_revert_20d == null ? "–" : Math.round(r.p_revert_20d * 100) + "%"}</td><td class="txt">${r.signal}</td></tr>`).join("");
+    const span = t => `<tr><td colspan="8" class="txt" style="color:var(--muted)">${t}</td></tr>`;
+    document.getElementById("lt-table").innerHTML = rows.length ? head + "<tbody>" + body(rows) + "</tbody>"
+      : head + "<tbody>" + span("No pair passes the scanner in the latest window for this market. That is common: the scanner finds pairs in under a third of months for stocks and ETFs, and rarely elsewhere. Below, the plain cointegration pairs (Engle-Granger p < 0.05, no false-discovery control or forward check) with the widest spreads today, for watching only.") + body(watch) + "</tbody>";
+    if (blk.as_of) document.getElementById("lt-note").textContent = `The scanner run on the 12 months to ${blk.as_of}. The z-score and the probability of reverting within 20 trading days use that same window, so they describe today's spread. The calibration section above shows these probabilities run far higher than what actually happened. This is not a recommendation.`;
+  }
+  if (D.latest) { seg("lt-uni", uniItems, st.lu, k => { st.lu = k; latest(); }); latest(); }
+  else document.getElementById("latest-sec").hidden = true;
+
+  document.getElementById("foot").textContent = `Generated ${M.generated} from the saved backtest in reports/. Research only; past performance does not guarantee future results.`;
+})();
+</script>
+</body>
+</html>

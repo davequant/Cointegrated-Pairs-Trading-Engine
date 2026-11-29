@@ -1,0 +1,14 @@
+ticker,sector,symbol
+ES,Equity index,ES=F
+NQ,Equity index,NQ=F
+YM,Equity index,YM=F
+RTY,Equity index,RTY=F
+ZT,Treasury,ZT=F
+ZF,Treasury,ZF=F
+ZN,Treasury,ZN=F
+ZB,Treasury,ZB=F
+GC,Metals,GC=F
+SI,Metals,SI=F
+HG,Metals,HG=F
+PL,Metals,PL=F
+PA,Metals,PA=F

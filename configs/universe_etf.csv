@@ -1,0 +1,72 @@
+ticker,sector,symbol
+SPY,US equity,SPY
+QQQ,US equity,QQQ
+IWM,US equity,IWM
+DIA,US equity,DIA
+MDY,US equity,MDY
+IWD,US equity,IWD
+IWF,US equity,IWF
+IWN,US equity,IWN
+IWO,US equity,IWO
+XLB,US equity,XLB
+XLE,US equity,XLE
+XLF,US equity,XLF
+XLI,US equity,XLI
+XLK,US equity,XLK
+XLP,US equity,XLP
+XLU,US equity,XLU
+XLV,US equity,XLV
+XLY,US equity,XLY
+EWA,International equity,EWA
+EWC,International equity,EWC
+EWJ,International equity,EWJ
+EWG,International equity,EWG
+EWU,International equity,EWU
+EWH,International equity,EWH
+EWS,International equity,EWS
+EWT,International equity,EWT
+EWY,International equity,EWY
+EWZ,International equity,EWZ
+EWW,International equity,EWW
+EWQ,International equity,EWQ
+EWI,International equity,EWI
+EWP,International equity,EWP
+EWL,International equity,EWL
+EWD,International equity,EWD
+EWN,International equity,EWN
+EWK,International equity,EWK
+EFA,International equity,EFA
+EEM,International equity,EEM
+TLT,Fixed income,TLT
+IEF,Fixed income,IEF
+SHY,Fixed income,SHY
+LQD,Fixed income,LQD
+AGG,Fixed income,AGG
+TIP,Fixed income,TIP
+GLD,Commodities,GLD
+SLV,Commodities,SLV
+GDX,Commodities,GDX
+USO,Commodities,USO
+DBC,Commodities,DBC
+IYR,US equity,IYR
+BNO,Commodities,BNO
+UNG,Commodities,UNG
+UGA,Commodities,UGA
+DBO,Commodities,DBO
+DBE,Commodities,DBE
+DBA,Commodities,DBA
+CORN,Commodities,CORN
+WEAT,Commodities,WEAT
+SOYB,Commodities,SOYB
+CANE,Commodities,CANE
+DBB,Commodities,DBB
+CPER,Commodities,CPER
+PPLT,Commodities,PPLT
+PALL,Commodities,PALL
+FXE,Currencies,FXE
+FXY,Currencies,FXY
+FXB,Currencies,FXB
+FXA,Currencies,FXA
+FXC,Currencies,FXC
+FXF,Currencies,FXF
+UUP,Currencies,UUP
